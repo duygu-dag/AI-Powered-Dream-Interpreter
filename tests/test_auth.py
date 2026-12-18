@@ -100,3 +100,112 @@ class RegistrationTests(AuthTestCase):
         self.assertEqual(response.status_code, 201)
         self.assertNotEqual(response.json["id"], bob.id)
         self.assertIsNotNone(get_user_by_username(self.db, "alice"))
+
+
+class LoginLogoutTests(AuthTestCase):
+    def setUp(self):
+        super().setUp()
+        self.alice_id = self.register("alice").json["id"]
+        self.client.post("/api/auth/logout")
+
+    def login(self, login="alice", password=PASSWORD, client=None):
+        return (client or self.client).post("/api/auth/login",
+                                            json={"login": login, "password": password})
+
+    def test_login_with_username_or_email_case_insensitive(self):
+        for name in ("alice", "ALICE", " alice ", "alice@example.test", "Alice@Example.Test"):
+            with self.subTest(login=name):
+                response = self.login(name)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.json["id"], self.alice_id)
+                self.assertEqual(set(response.json), {"id", "username", "email", "created_at"})
+                self.assertEqual(self.session_user_id(), self.alice_id)
+                self.client.post("/api/auth/logout")
+
+    def test_wrong_password_and_unknown_user_get_the_same_answer(self):
+        wrong_password = self.login("alice", "wrong password!")
+        unknown_user = self.login("nobody", PASSWORD)
+        unknown_email = self.login("nobody@example.test", PASSWORD)
+        for response in (wrong_password, unknown_user, unknown_email):
+            self.assertError(response, 401, "invalid_credentials")
+        self.assertEqual(wrong_password.json, unknown_user.json)
+        self.assertEqual(wrong_password.json, unknown_email.json)
+        self.assertIsNone(self.session_user_id())
+
+    def test_password_is_case_sensitive_and_not_trimmed(self):
+        self.assertError(self.login("alice", PASSWORD.upper()), 401, "invalid_credentials")
+        self.assertError(self.login("alice", f" {PASSWORD} "), 401, "invalid_credentials")
+
+    def test_missing_fields_are_validation_errors(self):
+        cases = [({"password": PASSWORD}, "login"), ({"login": "  ", "password": PASSWORD}, "login"),
+                 ({"login": 5, "password": PASSWORD}, "login"), ({"login": "alice"}, "password"),
+                 ({"login": "alice", "password": ""}, "password"),
+                 ({"login": "alice", "password": None}, "password")]
+        for body, field in cases:
+            with self.subTest(body=body):
+                self.assertError(self.client.post("/api/auth/login", json=body),
+                                 400, "validation_error", field)
+
+    def test_login_starts_a_fresh_session(self):
+        with self.client.session_transaction() as session:
+            session["leftover"] = "data from before login"
+        self.login()
+        with self.client.session_transaction() as session:
+            self.assertEqual(dict(session), {SESSION_USER_KEY: self.alice_id})
+
+    def test_logging_in_as_someone_else_replaces_the_session(self):
+        bob_id = self.register("bob").json["id"]  # registering logs bob in
+        self.assertEqual(self.session_user_id(), bob_id)
+        self.login("alice")
+        self.assertEqual(self.session_user_id(), self.alice_id)
+        self.assertEqual(self.client.get("/api/auth/me").json["id"], self.alice_id)
+
+    def test_logout_ends_the_session(self):
+        self.login()
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 200)
+        response = self.client.post("/api/auth/logout")
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.data, b"")
+        self.assertIsNone(self.session_user_id())
+        self.assertError(self.client.get("/api/auth/me"), 401, "unauthorized")
+        self.assertError(self.client.get("/api/dreams"), 401, "unauthorized")
+
+    def test_logout_when_logged_out_is_harmless(self):
+        self.assertEqual(self.client.post("/api/auth/logout").status_code, 204)
+
+    def test_logout_needs_post(self):
+        self.assertError(self.client.get("/api/auth/logout"), 405, "method_not_allowed")
+
+    def test_sessions_of_different_browsers_are_independent(self):
+        other_browser = self.app.test_client()
+        self.login()
+        self.login("alice", client=other_browser)
+        self.client.post("/api/auth/logout")
+        self.assertEqual(other_browser.get("/api/auth/me").status_code, 200)
+
+
+class ProfileTests(AuthTestCase):
+    def test_me_requires_login(self):
+        self.assertError(self.client.get("/api/auth/me"), 401, "unauthorized")
+
+    def test_me_returns_user_and_counts(self):
+        alice_id = self.register("alice").json["id"]
+        for text in ("first", "second", "third"):
+            self.client.post("/api/dreams", json={"content": text})
+        dream_id = self.client.get("/api/dreams").json["dreams"][0]["id"]
+        self.client.put(f"/api/dreams/{dream_id}/favorite")
+        response = self.client.get("/api/auth/me")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["id"], alice_id)
+        self.assertEqual(response.json["username"], "alice")
+        self.assertEqual(response.json["dream_count"], 3)
+        self.assertEqual(response.json["favorite_count"], 1)
+        self.assertNotIn("password_hash", response.json)
+        self.assertNotIn("password", response.json)
+
+    def test_me_of_deleted_account_logs_out(self):
+        self.register("alice")
+        with self.db:
+            self.db.execute("DELETE FROM users")
+        self.assertError(self.client.get("/api/auth/me"), 401, "unauthorized")
+        self.assertIsNone(self.session_user_id())
