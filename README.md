@@ -574,9 +574,11 @@ if (!response.ok) { showError(data.message, data.field); }
   `response.json()` on it.
 - Login form: `POST /api/auth/login` with `{"login", "password"}`. On `401`
   `invalid_credentials` show `data.message`; on success go to the journal.
-  `logout`, `PUT /api/auth/password` and `DELETE` routes answer `204` with no
-  body. Show the navigation for logged-in users after `GET /api/auth/me`
-  answers `200`.
+  `POST /api/auth/logout`, `PUT /api/auth/password` and
+  `DELETE /api/dreams/<id>` answer `204` with no body: do not call
+  `response.json()` on them. `DELETE /api/dreams/<id>/favorite` answers `200`
+  with the updated dream, like `PUT`. Show the navigation for logged-in users
+  after `GET /api/auth/me` answers `200`.
 - Journal search form: send its fields as query parameters of
   `GET /api/dreams` (see [Journal search and filters](#journal-search-and-filters)).
 - Build the dream type and wake mood drop-downs from the codes listed in
