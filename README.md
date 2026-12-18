@@ -7,9 +7,11 @@ personal dream journal and discover recurring symbols and emotions.
 
 **Status:** the backend foundation is ready: Flask application, SQLite database
 with in-place upgrades, dream journal API (edit, favorites, personal notes,
-dream type, wake mood) and tests. Authentication, Gemini analysis and the user
-interface are built by the team in their own packages (see
-[Team integration guide](#team-integration-guide)).
+dream type, wake mood) and tests. Authentication (register, login, logout,
+profile, password change) and journal search and filters are ready too (see
+[Auth API](#auth-api) and [Journal search and filters](#journal-search-and-filters)).
+Gemini analysis and the user interface are built by the team in their own
+packages (see [Team integration guide](#team-integration-guide)).
 
 ## Team
 
@@ -40,6 +42,7 @@ app/
 ├── errors.py          JSON error responses for /api/ routes
 ├── dreams/            dream journal API: /api/dreams        (Duygu)
 ├── auth/              register, login, logout, profile      (Aslı)
+│   └── routes.py      /api/auth endpoints
 ├── ai/                Gemini, interpretations, statistics   (Berra)
 └── pages/             HTML pages                            (Simge)
 tests/
@@ -48,6 +51,9 @@ tests/
 ├── test_db.py         schema, upgrades, constraints, cascades, transactions, init-db
 ├── test_models.py     user, dream and AI result functions
 ├── test_dreams_api.py /api/dreams endpoints and JSON errors
+├── test_auth.py       registration, login, logout, profile, password change
+├── test_auth_security.py access control, sessions, cookies, no hash leaks
+├── test_journal.py    journal search and filters (models and API)
 └── schema_v1.sql      frozen copy of schema version 1, to test upgrades
 .env.example           template for the secret settings (copy to .env)
 .flaskenv              public settings for the `flask` command (app, port)
@@ -254,6 +260,52 @@ erDiagram
 After the merge, everyone runs `flask init-db`: existing databases are upgraded
 in one transaction (all or nothing) after a backup copy is written.
 
+## Auth API
+
+Accounts and sessions (`app/auth/routes.py`). Every body is JSON
+(`Content-Type: application/json`); other content types give `415`. After
+`register` or `login` the browser keeps a session cookie and sends it with
+every later request automatically.
+
+| Method | Path | Request body | Success | Login needed |
+| --- | --- | --- | --- | --- |
+| POST | `/api/auth/register` | `{"username": "...", "email": "...", "password": "..."}` | `201` the new user, already logged in | no |
+| POST | `/api/auth/login` | `{"login": "username or e-mail", "password": "..."}` | `200` the user | no |
+| POST | `/api/auth/logout` | – | `204` (no body), safe to repeat | no |
+| GET | `/api/auth/me` | – | `200` the profile (user + counts) | yes |
+| PATCH | `/api/auth/me` | any of `username`, `email`; `current_password` when the e-mail changes | `200` the updated profile | yes |
+| PUT | `/api/auth/password` | `{"current_password": "...", "new_password": "..."}` | `204` (no body) | yes |
+
+- **Username:** 3–30 characters, letters, digits, `_`, `.` or `-`.
+  **E-mail:** a valid address, stored in lower case. Both are unique without
+  regard to case: a taken one gives `409` with `field`.
+- **Password:** 8–128 characters, not only spaces. It is stored only as a
+  salted hash (`werkzeug.security`), never returned and never logged.
+- **Login** accepts the username or the e-mail address (any case). A wrong
+  password and an unknown account get the same answer:
+  `401` `{"error": "invalid_credentials", ...}`, so the page cannot be used to
+  find out who is registered. Logging in replaces any previous session.
+- **Profile changes:** a new e-mail address needs the `current_password`
+  (wrong or missing: `400` with `field: "current_password"`). Other fields
+  (`id`, `password_hash`, ...) give `400`.
+- **Password change:** the current password must be correct and the new one
+  must follow the password rules and differ from it (`400` with `field`
+  `current_password` or `new_password`). The browser stays logged in.
+- Routes marked "login needed" answer `401` `unauthorized` without a session.
+
+A user (`register`, `login`):
+
+```json
+{"id": 1, "username": "alice", "email": "alice@example.test", "created_at": "2026-12-18T09:30:00Z"}
+```
+
+The profile (`GET` / `PATCH /api/auth/me`) adds two counts for the profile page:
+
+```json
+{"id": 1, "username": "alice", "email": "alice@example.test",
+ "created_at": "2026-12-18T09:30:00Z", "dream_count": 12, "favorite_count": 3}
+```
+
 ## Dream API
 
 Every `/api/dreams` endpoint needs a logged-in session (the session cookie is
@@ -289,6 +341,35 @@ another user's dream behaves exactly like a missing one (`404`).
   first.
 - A dream id that is not a whole number from 1 to 2^63−1 gives `404`, like any
   missing dream.
+
+### Journal search and filters
+
+`GET /api/dreams` and `GET /api/dreams/favorites` accept these optional query
+parameters. They can be combined (all must match) and work together with
+`limit` and `offset`; `total` counts every dream that matches the filters.
+
+| Parameter | Example | Selects dreams ... |
+| --- | --- | --- |
+| `search` | `search=sea` | whose title or content contains the text (1–100 characters; case-insensitive for A–Z; `%` and `_` are normal characters) |
+| `date_from` | `date_from=2026-12-01` | with `dream_date` on or after this day |
+| `date_to` | `date_to=2026-12-31` | with `dream_date` on or before this day |
+| `dream_type` | `dream_type=nightmare` | of this type (`normal`, `nightmare`, `lucid`, `recurring`) |
+| `wake_mood` | `wake_mood=happy` | with this wake mood (`happy`, `sad`, `scared`, `peaceful`, `anxious`, `confused`) |
+| `favorites_only` | `favorites_only=true` | that are favorites (`true`/`1`; `false`, `0` or empty = all dreams) |
+
+An empty parameter (`search=`) means "no filter", so a form can send every
+field. Invalid values give `400` `validation_error` with `field` set to the
+parameter name, e.g. an unknown `dream_type` or `date_to` before `date_from`.
+
+```js
+const params = new URLSearchParams({ search: "sea", wake_mood: "happy", limit: 20, offset: 0 });
+const page = await (await fetch(`/api/dreams?${params}`)).json();
+// page.dreams: this page, page.total: number of matching dreams
+```
+
+In Python the same filters are keyword arguments of `list_dreams()` and
+`count_dreams()` in `app/models.py`. Both pass them to one helper,
+`_dream_filters()`, so a page and its total always describe the same dreams.
 
 A dream:
 
@@ -339,6 +420,7 @@ and `field` (only for invalid input) names the input to highlight.
 | 400 | `validation_error` | Invalid input (see `field`) |
 | 400 | `bad_request` | Malformed JSON |
 | 401 | `unauthorized` | Not logged in, or the account no longer exists |
+| 401 | `invalid_credentials` | `/api/auth/login` only: wrong username/e-mail or password |
 | 404 | `not_found` | Missing, or belongs to another user |
 | 405 | `method_not_allowed` | Wrong HTTP method |
 | 409 | `conflict` | Username or e-mail already registered |
@@ -398,8 +480,11 @@ The tests create temporary databases with invented users; they never touch
 | `update_user(db, user_id, username=..., email=...)` | updated `User` or `None` |
 | `update_password_hash(db, user_id, password_hash)` | `True` / `False` |
 | `delete_user(db, user_id)` | `True` / `False` (also deletes the user's dreams) |
-| `list_dreams(db, user_id, limit=20, offset=0, favorites_only=False)` | one page of the user's dreams |
-| `count_dreams(db, user_id, favorites_only=False)` | number of the user's dreams |
+| `list_dreams(db, user_id, limit=20, offset=0, **filters)` | one page of the user's dreams |
+| `count_dreams(db, user_id, **filters)` | number of the user's dreams that match the same filters |
+
+`filters` are `favorites_only`, `search`, `date_from`, `date_to`,
+`dream_type` and `wake_mood` (see [Journal search and filters](#journal-search-and-filters)).
 
 Hash passwords with `werkzeug.security` (installed with Flask):
 
@@ -414,13 +499,13 @@ if user and check_password_hash(get_password_hash(db, user.id), password):
     log_in_user(user)
 ```
 
-For journal search and filters, add a function such as `search_dreams` to
-`app/models.py` in a pull request. It must filter by `user_id` and pass the
-search text as a parameter: `"... AND content LIKE ?", ("%" + text + "%",)`.
-Useful filters already in the table: `dream_type`, `wake_mood`, `is_favorite`
-and `dream_date`. The history can show `updated_at` ("edited") and the note.
-`login_required` answers 401; HTML pages may prefer a redirect to the login
-page, which can be added in `app/security.py`.
+**Implemented:** the [Auth API](#auth-api) in `app/auth/routes.py`, and the
+journal filters in `list_dreams()` / `count_dreams()` (`app/models.py`) and
+`GET /api/dreams` (`app/dreams/routes.py`). Tests: `tests/test_auth.py`,
+`tests/test_auth_security.py` and `tests/test_journal.py`. The history can
+show `updated_at` ("edited") and the note. `login_required` answers 401;
+HTML pages may prefer a redirect to the login page, which can be added in
+`app/security.py`.
 
 ### Berra Ersoy: AI and analytics (`app/ai/`)
 
@@ -480,13 +565,20 @@ const response = await fetch("/api/dreams", {
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ content: text, dream_date: "2026-12-18" }),
 });
-if (response.status === 401) { window.location = "/login"; }
+if (response.status === 401) { window.location = "/login"; }  // not on the login page itself
 const data = await response.json();
 if (!response.ok) { showError(data.message, data.field); }
 ```
 
 - `DELETE /api/dreams/<id>` returns `204` with no body: do not call
   `response.json()` on it.
+- Login form: `POST /api/auth/login` with `{"login", "password"}`. On `401`
+  `invalid_credentials` show `data.message`; on success go to the journal.
+  `logout`, `PUT /api/auth/password` and `DELETE` routes answer `204` with no
+  body. Show the navigation for logged-in users after `GET /api/auth/me`
+  answers `200`.
+- Journal search form: send its fields as query parameters of
+  `GET /api/dreams` (see [Journal search and filters](#journal-search-and-filters)).
 - Build the dream type and wake mood drop-downs from the codes listed in
   [Dream API](#dream-api) (`app.models.DREAM_TYPES` and `WAKE_MOODS`) and show
   your own labels, e.g. `nightmare` → "Kâbus". Send `null` for "not chosen".
@@ -511,7 +603,19 @@ if (!response.ok) { showError(data.message, data.field); }
 
 ## Security notes
 
-- Passwords are stored only as hashes, and `User` objects never contain them.
+- Passwords are stored only as salted hashes (`werkzeug.security`), and `User`
+  objects never contain them. Tests check that no API response contains a
+  password or hash.
+- Login gives the same answer for unknown accounts and wrong passwords and
+  does the same hashing work for both. Logging in or changing the password
+  starts a fresh session (protects against session fixation).
+- Changing the e-mail address or the password needs the current password.
+- Auth routes accept only JSON, so plain HTML forms on other sites cannot use
+  them; together with `SameSite=Lax` cookies this protects against CSRF.
+- Known limits of this course project: there is no limit on login attempts,
+  and because Flask stores the session in a signed cookie, a copied cookie
+  stays valid until `SECRET_KEY` changes (logging out deletes it only from the
+  browser that logs out).
 - All SQL uses `?` parameters, never string formatting with user input.
 - Every dream query checks `user_id`; other users' dreams answer `404`.
 - The session cookie is `HttpOnly` and `SameSite=Lax`. When the app is deployed
