@@ -33,6 +33,7 @@ MAX_MODEL_NAME_LENGTH = 100
 MAX_LABEL_LENGTH = 50           # styles, symbols and emotions
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+MAX_SEARCH_LENGTH = 100        # journal search text
 SQLITE_MAX_INTEGER = 2**63 - 1  # largest value an SQLite INTEGER column can hold
 
 # Choices the user picks in forms, stored as these English codes (the frontend
@@ -438,29 +439,99 @@ def get_dream(db, user_id, dream_id):
     return _from_row(Dream, row) if row else None
 
 
-def list_dreams(db, user_id, *, limit=DEFAULT_PAGE_SIZE, offset=0, favorites_only=False):
-    """Return one page of the user's dreams (or favorites), most recent dream date first."""
+def _clean_filter_date(value, field, label):
+    """None or "" -> None; otherwise a valid 'YYYY-MM-DD' date (future dates allowed)."""
+    if value is None or value == "":
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date().isoformat()
+    except (TypeError, ValueError):
+        raise ValidationError(f"{label} must be a valid date in YYYY-MM-DD format.",
+                              field) from None
+
+
+def _escape_like(text):
+    """Make % and _ in the search text match themselves instead of acting as wildcards."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _dream_filters(*, favorites_only=False, search=None, date_from=None, date_to=None,
+                   dream_type=None, wake_mood=None):
+    """Validate the journal filters and turn them into extra WHERE conditions.
+
+    list_dreams() and count_dreams() both use this one function, so a page of
+    results and its total always describe exactly the same dreams.
+
+    favorites_only: True -> only favorite dreams.
+    search:         text found in the title or content (case-insensitive for
+                    A-Z; % and _ are matched literally).
+    date_from/to:   'YYYY-MM-DD', inclusive range of dream_date.
+    dream_type:     one of DREAM_TYPES.     wake_mood: one of WAKE_MOODS.
+    None or "" means "no filter" for every value except favorites_only.
+
+    Returns (sql, params): sql starts with " AND ..." (or is empty) and every
+    value is a `?` parameter, never part of the SQL text.
+    """
+    if not isinstance(favorites_only, bool):
+        raise ValidationError("favorites_only must be true or false.", "favorites_only")
+    search = _optional_text(search, "search", MAX_SEARCH_LENGTH, "Search text")
+    date_from = _clean_filter_date(date_from, "date_from", "Start date")
+    date_to = _clean_filter_date(date_to, "date_to", "End date")
+    if date_from and date_to and date_from > date_to:
+        raise ValidationError("End date cannot be before the start date.", "date_to")
+    dream_type = _clean_choice(dream_type, DREAM_TYPES, "dream_type", "Dream type")
+    wake_mood = _clean_choice(wake_mood, WAKE_MOODS, "wake_mood", "Wake mood")
+
+    conditions, params = [], []
+    if favorites_only:
+        conditions.append(FAVORITES_ONLY_SQL)
+    if search is not None:
+        pattern = f"%{_escape_like(search)}%"
+        conditions.append("AND (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')")
+        params += [pattern, pattern]
+    if date_from is not None:
+        conditions.append("AND dream_date >= ?")
+        params.append(date_from)
+    if date_to is not None:
+        conditions.append("AND dream_date <= ?")
+        params.append(date_to)
+    if dream_type is not None:
+        conditions.append("AND dream_type = ?")
+        params.append(dream_type)
+    if wake_mood is not None:
+        conditions.append("AND wake_mood = ?")
+        params.append(wake_mood)
+    return "".join(f" {condition}" for condition in conditions), params
+
+
+def list_dreams(db, user_id, *, limit=DEFAULT_PAGE_SIZE, offset=0, **filters):
+    """Return one page of the user's dreams, most recent dream date first.
+
+    `filters` are the journal filters of _dream_filters(): favorites_only,
+    search, date_from, date_to, dream_type and wake_mood. Invalid values raise
+    ValidationError.
+    """
     limit, offset = _clean_page(limit, offset)
+    filter_sql, filter_params = _dream_filters(**filters)
     if not _is_valid_id(user_id):
         return []
-    favorite_filter = FAVORITES_ONLY_SQL if favorites_only else ""
     rows = db.execute(
         f"""SELECT {DREAM_COLUMNS} FROM dreams
-            WHERE user_id = ? {favorite_filter}
+            WHERE user_id = ?{filter_sql}
             ORDER BY dream_date DESC, id DESC
             LIMIT ? OFFSET ?""",
-        (user_id, limit, offset),
+        (user_id, *filter_params, limit, offset),
     )
     return [_from_row(Dream, row) for row in rows]
 
 
-def count_dreams(db, user_id, *, favorites_only=False):
-    """Number of the user's dreams (or favorites), so pages can be counted."""
+def count_dreams(db, user_id, **filters):
+    """Number of the user's dreams that match `filters` (the same ones as list_dreams)."""
+    filter_sql, filter_params = _dream_filters(**filters)
     if not _is_valid_id(user_id):
         return 0
-    favorite_filter = FAVORITES_ONLY_SQL if favorites_only else ""
-    row = db.execute(f"SELECT count(*) FROM dreams WHERE user_id = ? {favorite_filter}",
-                     (user_id,)).fetchone()
+    row = db.execute(f"SELECT count(*) FROM dreams WHERE user_id = ?{filter_sql}",
+                     (user_id, *filter_params)).fetchone()
     return row[0]
 
 
