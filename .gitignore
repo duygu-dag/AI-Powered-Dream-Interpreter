@@ -1,9 +1,19 @@
+# Python
 .venv/
 __pycache__/
 *.py[cod]
+
+# Secrets: keep only the template in Git
 .env
 .env.*
+!.env.example
+
+# Local data (SQLite databases and backups)
 instance/
 *.sqlite*
 *.db
+
+# OS and editor files
 .DS_Store
+.idea/
+.vscode/
