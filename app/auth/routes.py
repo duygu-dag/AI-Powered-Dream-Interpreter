@@ -19,6 +19,8 @@ from ..models import (
     get_password_hash,
     get_user_by_email,
     get_user_by_username,
+    update_password_hash,
+    update_user,
 )
 from ..security import log_in_user, log_out_user, login_required
 from . import bp
@@ -30,6 +32,9 @@ MAX_PASSWORD_LENGTH = 128  # long enough for passphrases, short enough to hash q
 # long for an unknown user as for a wrong password (no hint which one it was).
 _DUMMY_HASH = generate_password_hash("not-a-real-password")
 INVALID_LOGIN_MESSAGE = "Invalid username/e-mail or password."
+
+# Fields PATCH /api/auth/me accepts. current_password confirms an e-mail change.
+PROFILE_FIELDS = {"username", "email", "current_password"}
 
 
 def _json_object():
@@ -112,13 +117,70 @@ def logout():
     return "", 204
 
 
+def _profile_response(user):
+    """The user plus dream and favorite counts, as shown on the profile page."""
+    db = get_db()
+    return jsonify(
+        **asdict(user),
+        dream_count=count_dreams(db, user.id),
+        favorite_count=count_dreams(db, user.id, favorites_only=True),
+    )
+
+
+def _check_current_password(password):
+    """Raise unless `password` is the logged-in user's current password."""
+    if not isinstance(password, str) or not password:
+        raise ValidationError("Enter your current password.", "current_password")
+    if not _password_matches(g.user, password):
+        raise ValidationError("The current password is not correct.", "current_password")
+
+
 @bp.get("/me")
 @login_required
 def get_profile():
     """GET /api/auth/me -> the logged-in user plus dream and favorite counts."""
+    return _profile_response(g.user)
+
+
+@bp.patch("/me")
+@login_required
+def edit_profile():
+    """PATCH /api/auth/me {"username"?, "email"?, "current_password"?} -> the profile.
+
+    Changing the e-mail address also needs "current_password", so someone who
+    finds an open browser cannot take over the account by changing it.
+    """
+    data = _json_object()
+    unknown = sorted(set(data) - PROFILE_FIELDS)
+    if unknown:  # e.g. "id" or "password_hash": never taken from the request
+        raise ValidationError(f"'{unknown[0]}' cannot be changed here.", unknown[0])
+    username, email = data.get("username"), data.get("email")
+    if username is None and email is None:
+        raise ValidationError("Send a new username and/or email.")
+    if isinstance(email, str) and email.strip().lower() != g.user.email:
+        _check_current_password(data.get("current_password"))
     db = get_db()
-    return jsonify(
-        **asdict(g.user),
-        dream_count=count_dreams(db, g.user.id),
-        favorite_count=count_dreams(db, g.user.id, favorites_only=True),
-    )
+    with db:
+        user = update_user(db, g.user.id, username=username, email=email)
+    g.user = user
+    return _profile_response(user)
+
+
+@bp.put("/password")
+@login_required
+def change_password():
+    """PUT /api/auth/password {"current_password", "new_password"} -> 204.
+
+    The session is renewed afterwards, so this browser stays logged in.
+    """
+    data = _json_object()
+    _check_current_password(data.get("current_password"))
+    new_password = _clean_new_password(data.get("new_password"), "new_password")
+    if new_password == data["current_password"]:
+        raise ValidationError("The new password must be different from the current one.",
+                              "new_password")
+    db = get_db()
+    with db:
+        update_password_hash(db, g.user.id, generate_password_hash(new_password))
+    log_in_user(g.user)
+    return "", 204
