@@ -11,7 +11,7 @@ from app.models import (
     save_dream,
     set_favorite,
 )
-from tests.base import DatabaseTestCase
+from tests.base import ApiTestCase, DatabaseTestCase
 
 
 class JournalData:
@@ -166,3 +166,85 @@ class JournalModelTests(JournalData, DatabaseTestCase):
         self.assertEqual(first[0].dream_date, "2025-01-25")
         self.assertEqual([dream.dream_date for dream in last],
                          [f"2025-01-{day:02d}" for day in range(5, 0, -1)])
+
+
+class JournalApiTests(JournalData, ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.create_journal()
+        self.log_in(self.alice.id)
+
+    def get(self, path="/api/dreams", **params):
+        return self.client.get(path, query_string=params)
+
+    def found(self, path="/api/dreams", **params):
+        response = self.get(path, **params)
+        self.assertEqual(response.status_code, 200, response.data)
+        return self.ids(response.json["dreams"]), response.json["total"]
+
+    def test_response_shape_is_unchanged(self):
+        response = self.get(search="sea", limit=1)
+        self.assertEqual(set(response.json), {"dreams", "total", "limit", "offset"})
+        self.assertEqual(len(response.json["dreams"]), 1)
+        self.assertEqual(response.json["total"], 2)  # total counts all matches, not the page
+
+    def test_each_filter(self):
+        self.assertEqual(self.found(search="sea"), ([self.sea, self.flying], 2))
+        self.assertEqual(self.found(date_from="2026-12-01", date_to="2026-12-05"),
+                         ([self.chase, self.flying], 2))
+        self.assertEqual(self.found(dream_type="nightmare"), ([self.chase], 1))
+        self.assertEqual(self.found(wake_mood="anxious"), ([self.exam], 1))
+        self.assertEqual(self.found(favorites_only="true"), ([self.sea, self.flying], 2))
+
+    def test_filters_combine(self):
+        self.assertEqual(self.found(search="sea", wake_mood="happy", favorites_only="1"),
+                         ([self.flying], 1))
+        self.assertEqual(self.found(search="sea", dream_type="nightmare"), ([], 0))
+
+    def test_favorites_endpoint_accepts_the_same_filters(self):
+        self.assertEqual(self.found("/api/dreams/favorites"), ([self.sea, self.flying], 2))
+        self.assertEqual(self.found("/api/dreams/favorites", search="night"), ([self.sea], 1))
+        self.assertEqual(self.found("/api/dreams/favorites", favorites_only="false"),
+                         ([self.sea, self.flying], 2))  # stays favorites only
+
+    def test_favorites_only_values(self):
+        everything = self.found()
+        for value in ("", "false", "0", "FALSE"):
+            with self.subTest(value=value):
+                self.assertEqual(self.found(favorites_only=value), everything)
+        for value in ("true", "1", "True"):
+            with self.subTest(value=value):
+                self.assertEqual(self.found(favorites_only=value)[1], 2)
+
+    def test_empty_parameters_mean_no_filter(self):
+        self.assertEqual(self.found(search="", date_from="", date_to="", dream_type="",
+                                    wake_mood="", favorites_only=""), self.found())
+
+    def test_filters_with_pagination(self):
+        dreams, total = self.found(date_from="2026-11-01", limit=2, offset=2)
+        self.assertEqual((dreams, total), ([self.flying, self.exam], 4))
+
+    def test_invalid_filters_give_field_errors(self):
+        cases = [({"search": "x" * 101}, "search"), ({"date_from": "yesterday"}, "date_from"),
+                 ({"date_to": "2026-13-01"}, "date_to"),
+                 ({"date_from": "2026-12-10", "date_to": "2026-12-01"}, "date_to"),
+                 ({"dream_type": "scary"}, "dream_type"), ({"wake_mood": "angry"}, "wake_mood"),
+                 ({"favorites_only": "maybe"}, "favorites_only")]
+        for params, field in cases:
+            for path in ("/api/dreams", "/api/dreams/favorites"):
+                with self.subTest(path=path, params=params):
+                    self.assertError(self.get(path, **params), 400, "validation_error", field)
+
+    def test_search_never_shows_other_users_dreams(self):
+        self.assertEqual(self.found(search="Bob"), ([], 0))
+        self.assertEqual(self.found(search="flew"), ([], 0))
+        self.log_in(self.bob.id)
+        self.assertEqual(self.found(search="sea"), ([self.bobs], 1))
+
+    def test_user_id_in_the_query_is_ignored(self):
+        self.assertEqual(self.found(user_id=self.bob.id), self.found())
+
+    def test_filters_require_login(self):
+        with self.client.session_transaction() as session:
+            session.clear()
+        self.assertError(self.get(search="sea"), 401, "unauthorized")

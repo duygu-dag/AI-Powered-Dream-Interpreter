@@ -26,6 +26,9 @@ from ..security import login_required
 
 bp = Blueprint("dreams", __name__, url_prefix="/api/dreams")
 
+# Optional text filters for the journal list, passed on to list_dreams().
+JOURNAL_FILTER_ARGS = ("search", "date_from", "date_to", "dream_type", "wake_mood")
+
 
 def _json_object():
     """Return the JSON body as a dict. Flask itself answers 415/400 for non-JSON bodies."""
@@ -45,15 +48,38 @@ def _int_query_arg(name, default):
         raise ValidationError(f"'{name}' must be a whole number.", name) from None
 
 
+def _bool_query_arg(name):
+    """?name=true/1 -> True; missing, empty, false or 0 -> False."""
+    value = request.args.get(name, "").strip().lower()
+    if value in ("", "false", "0"):
+        return False
+    if value in ("true", "1"):
+        return True
+    raise ValidationError(f"'{name}' must be true or false.", name)
+
+
+def _journal_filters(favorites_only):
+    """Search and filter options from the query string (see README, "Journal search").
+
+    The same dict goes to list_dreams() and count_dreams(), so `total` always
+    counts exactly the dreams the filters select. The model validates the values.
+    """
+    filters = {name: request.args.get(name) for name in JOURNAL_FILTER_ARGS}
+    # Read the query value first, so an invalid one is reported on every list route.
+    filters["favorites_only"] = _bool_query_arg("favorites_only") or favorites_only
+    return filters
+
+
 def _dream_page(favorites_only):
     """One page of dreams plus the total, so the frontend can count pages."""
     limit = _int_query_arg("limit", DEFAULT_PAGE_SIZE)
     offset = _int_query_arg("offset", 0)
+    filters = _journal_filters(favorites_only)
     db = get_db()
-    dreams = list_dreams(db, g.user.id, limit=limit, offset=offset, favorites_only=favorites_only)
+    dreams = list_dreams(db, g.user.id, limit=limit, offset=offset, **filters)
     return jsonify(
         dreams=[asdict(dream) for dream in dreams],
-        total=count_dreams(db, g.user.id, favorites_only=favorites_only),
+        total=count_dreams(db, g.user.id, **filters),
         limit=limit,
         offset=offset,
     )
@@ -66,14 +92,20 @@ def _not_found():
 @bp.get("")
 @login_required
 def list_my_dreams():
-    """GET /api/dreams?limit=20&offset=0 -> one page of the user's dreams."""
+    """GET /api/dreams?limit=20&offset=0 -> one page of the user's dreams.
+
+    Optional filters: search, date_from, date_to, dream_type, wake_mood, favorites_only.
+    """
     return _dream_page(favorites_only=False)
 
 
 @bp.get("/favorites")
 @login_required
 def list_my_favorites():
-    """GET /api/dreams/favorites?limit=20&offset=0 -> one page of favorite dreams."""
+    """GET /api/dreams/favorites?limit=20&offset=0 -> one page of favorite dreams.
+
+    Accepts the same filters as GET /api/dreams.
+    """
     return _dream_page(favorites_only=True)
 
 
