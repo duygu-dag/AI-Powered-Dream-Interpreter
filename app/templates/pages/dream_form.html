@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit Dream' if mode == 'edit' else 'Record New Dream' }} · Somnia{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dream-form-shell">
+    <div class="page-header">
+      <div>
+        <div class="page-eyebrow">✧ {{ 'Update Entry' if mode == 'edit' else 'New Dream Entry' }}</div>
+        <h1 class="page-title">{{ 'Edit Your Dream' if mode == 'edit' else 'Record a New Dream' }}</h1>
+        <p class="page-subtitle">
+          {% if mode == 'edit' %}
+            Refine your dream details or personal reflection. Editing the main dream text will mark existing AI interpretations as outdated until refreshed.
+          {% else %}
+            Write down every fragment you remember — places, colors, symbols, and feelings — then optionally interpret it right away with AI.
+          {% endif %}
+        </p>
+      </div>
+      <div class="page-header-actions">
+        {% if mode == 'edit' and dream_id %}
+          <a href="{{ url_for('pages.dream_detail_page', dream_id=dream_id) }}" class="btn btn-ghost">← Back to Dream</a>
+        {% else %}
+          <a href="{{ url_for('pages.journal_page') }}" class="btn btn-ghost">← Back to Journal</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div id="dream-form-loading" class="glass-card loading-panel" {% if mode != 'edit' %}hidden{% endif %}>
+      <div class="celestial-spinner" aria-hidden="true"></div>
+      <p>Loading dream details...</p>
+    </div>
+
+    <div id="dream-form-card" class="glass-card card-pad" {% if mode == 'edit' %}hidden{% endif %}>
+      <div id="dream-form-alert" class="alert" role="alert" hidden></div>
+
+      <div id="edit-content-warning" class="alert alert-warning" style="margin-bottom: 18px;" hidden>
+        <span>Note: Because you modified the dream narrative text, existing AI interpretations for this dream will be flagged as outdated so you can regenerate a fresh analysis.</span>
+      </div>
+
+      <form
+        id="dream-entry-form"
+        class="form-stack"
+        data-mode="{{ mode }}"
+        data-dream-id="{{ dream_id or '' }}"
+        novalidate
+      >
+        <div class="form-group">
+          <div class="form-label-row">
+            <label class="form-label" for="dream-title">
+              Title <span class="form-label-optional">(optional)</span>
+            </label>
+            <span class="char-counter" id="title-counter">0 / 120</span>
+          </div>
+          <input
+            id="dream-title"
+            name="title"
+            type="text"
+            class="form-control"
+            placeholder="e.g. Floating Over the Silver Sea"
+            maxlength="120"
+          >
+          <span class="field-error" data-error-for="title"></span>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label-row">
+            <label class="form-label" for="dream-content">Dream narrative</label>
+            <span class="char-counter" id="content-counter">0 / 10,000</span>
+          </div>
+          <textarea
+            id="dream-content"
+            name="content"
+            class="form-control"
+            rows="7"
+            maxlength="10000"
+            placeholder="Describe what happened in your dream, who appeared, what stood out, and how it unfolded..."
+            required
+          ></textarea>
+          <span class="field-error" data-error-for="content"></span>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="dream-date">Dream date</label>
+            <input
+              id="dream-date"
+              name="dream_date"
+              type="date"
+              class="form-control"
+              required
+            >
+            <p class="form-hint">Cannot be in the future.</p>
+            <span class="field-error" data-error-for="dream_date"></span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="dream-type">
+              Dream type <span class="form-label-optional">(optional)</span>
+            </label>
+            <select id="dream-type" name="dream_type" class="form-control">
+              <option value="">Not specified</option>
+              {% for opt in dream_type_options %}
+                <option value="{{ opt.code }}">{{ opt.label }}</option>
+              {% endfor %}
+            </select>
+            <span class="field-error" data-error-for="dream_type"></span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="dream-wake-mood">
+            Wake mood <span class="form-label-optional">(how you felt upon waking, optional)</span>
+          </label>
+          <select id="dream-wake-mood" name="wake_mood" class="form-control">
+            <option value="">Not specified</option>
+            {% for opt in wake_mood_options %}
+              <option value="{{ opt.code }}">{{ opt.label }}</option>
+            {% endfor %}
+          </select>
+          <span class="field-error" data-error-for="wake_mood"></span>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label-row">
+            <label class="form-label" for="dream-note">
+              Personal reflection / private note <span class="form-label-optional">(optional)</span>
+            </label>
+            <span class="char-counter" id="note-counter">0 / 5,000</span>
+          </div>
+          <textarea
+            id="dream-note"
+            name="note"
+            class="form-control"
+            rows="4"
+            maxlength="5000"
+            placeholder="Any waking-life connections, memories, or thoughts you want to keep alongside this dream..."
+          ></textarea>
+          <span class="field-error" data-error-for="note"></span>
+        </div>
+
+        <div class="form-actions-bar">
+          <a href="{{ url_for('pages.dream_detail_page', dream_id=dream_id) if mode == 'edit' and dream_id else url_for('pages.journal_page') }}" class="btn btn-ghost">
+            Cancel
+          </a>
+
+          <div class="form-actions-right">
+            {% if mode == 'create' %}
+              <button type="submit" class="btn btn-secondary" id="dream-save-btn" data-action="save">
+                Save to Journal
+              </button>
+              <button type="submit" class="btn btn-primary" id="dream-save-interpret-btn" data-action="save-and-interpret">
+                ✦ Save &amp; Interpret with AI
+              </button>
+            {% else %}
+              <button type="submit" class="btn btn-primary" id="dream-save-btn" data-action="save">
+                Save Changes
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/pages/dream_form.js') }}"></script>
+{% endblock %}
