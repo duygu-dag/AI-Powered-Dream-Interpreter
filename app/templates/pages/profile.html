@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Profile · Somnia{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">☾ Account &amp; Preferences</div>
+      <h1 class="page-title">Your Dreamer Profile</h1>
+      <p class="page-subtitle">Manage your identity, view your journaling milestones, and keep your account secure.</p>
+    </div>
+    <div class="page-header-actions">
+      <a href="{{ url_for('pages.journal_page') }}" class="btn btn-secondary">Open Journal</a>
+      <a href="{{ url_for('pages.analytics_page') }}" class="btn btn-ghost">View Analytics</a>
+    </div>
+  </div>
+
+  <div id="profile-loading" class="glass-card loading-panel">
+    <div class="celestial-spinner" aria-hidden="true"></div>
+    <p>Loading your profile...</p>
+  </div>
+
+  <div id="profile-error" class="alert alert-error" role="alert" hidden></div>
+
+  <div id="profile-content" class="profile-layout" hidden>
+    <!-- Summary Card -->
+    <aside class="glass-card card-pad profile-summary-card">
+      <div class="profile-avatar-lg" id="profile-avatar" aria-hidden="true">D</div>
+      <h2 class="profile-username" id="profile-display-username">Dreamer</h2>
+      <p class="profile-email" id="profile-display-email"></p>
+      <p class="profile-since" id="profile-display-created"></p>
+
+      <div class="profile-stats-row">
+        <div class="mini-stat">
+          <span class="mini-stat-value" id="profile-dream-count">0</span>
+          <span class="mini-stat-label">Dreams Logged</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-value" id="profile-favorite-count">0</span>
+          <span class="mini-stat-label">Favorites</span>
+        </div>
+      </div>
+
+      <div style="margin-top: 20px;">
+        <a href="{{ url_for('pages.favorites_page') }}" class="btn btn-secondary btn-block btn-sm">
+          Browse Favorite Dreams
+        </a>
+      </div>
+    </aside>
+
+    <!-- Forms Column -->
+    <div class="profile-forms-col">
+      <!-- Edit Profile Details -->
+      <section class="glass-card card-pad">
+        <h2 class="section-title">Account Details</h2>
+        <p class="section-desc">Update your username or e-mail address. Changing your e-mail requires confirming your current password.</p>
+
+        <div id="profile-edit-alert" class="alert" role="alert" style="margin-top: 16px;" hidden></div>
+
+        <form id="profile-edit-form" class="form-stack" style="margin-top: 20px;" novalidate>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="profile-username-input">Username</label>
+              <input
+                id="profile-username-input"
+                name="username"
+                type="text"
+                class="form-control"
+                minlength="3"
+                maxlength="30"
+                autocomplete="username"
+                required
+              >
+              <span class="field-error" data-error-for="username"></span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="profile-email-input">E-mail address</label>
+              <input
+                id="profile-email-input"
+                name="email"
+                type="email"
+                class="form-control"
+                maxlength="254"
+                autocomplete="email"
+                required
+              >
+              <span class="field-error" data-error-for="email"></span>
+            </div>
+          </div>
+
+          <div class="form-group" id="email-password-confirm-group" hidden>
+            <label class="form-label" for="profile-email-current-password">Current password (required to change e-mail)</label>
+            <input
+              id="profile-email-current-password"
+              name="current_password"
+              type="password"
+              class="form-control"
+              placeholder="Enter your current password"
+              autocomplete="current-password"
+            >
+            <span class="field-error" data-error-for="current_password"></span>
+          </div>
+
+          <div class="form-actions-bar">
+            <span class="form-hint">Changes take effect immediately across your session.</span>
+            <button type="submit" class="btn btn-primary" id="profile-save-btn">
+              Save Changes
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Change Password -->
+      <section class="glass-card card-pad">
+        <h2 class="section-title">Change Password</h2>
+        <p class="section-desc">Choose a strong new password between 8 and 128 characters. You will remain signed in.</p>
+
+        <div id="password-change-alert" class="alert" role="alert" style="margin-top: 16px;" hidden></div>
+
+        <form id="password-change-form" class="form-stack" style="margin-top: 20px;" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="pw-current">Current password</label>
+            <div class="input-with-action">
+              <input
+                id="pw-current"
+                name="current_password"
+                type="password"
+                class="form-control"
+                placeholder="Enter current password"
+                autocomplete="current-password"
+                required
+              >
+              <button type="button" class="input-action-btn" data-toggle-password="pw-current" aria-label="Show current password">Show</button>
+            </div>
+            <span class="field-error" data-error-for="current_password"></span>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="pw-new">New password</label>
+              <div class="input-with-action">
+                <input
+                  id="pw-new"
+                  name="new_password"
+                  type="password"
+                  class="form-control"
+                  placeholder="At least 8 characters"
+                  autocomplete="new-password"
+                  minlength="8"
+                  maxlength="128"
+                  required
+                >
+                <button type="button" class="input-action-btn" data-toggle-password="pw-new" aria-label="Show new password">Show</button>
+              </div>
+              <span class="field-error" data-error-for="new_password"></span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="pw-confirm">Confirm new password</label>
+              <div class="input-with-action">
+                <input
+                  id="pw-confirm"
+                  name="confirm_password"
+                  type="password"
+                  class="form-control"
+                  placeholder="Re-enter new password"
+                  autocomplete="new-password"
+                  minlength="8"
+                  maxlength="128"
+                  required
+                >
+                <button type="button" class="input-action-btn" data-toggle-password="pw-confirm" aria-label="Show confirm password">Show</button>
+              </div>
+              <span class="field-error" data-error-for="confirm_password"></span>
+            </div>
+          </div>
+
+          <div class="form-actions-bar">
+            <span class="form-hint">Must be different from your current password.</span>
+            <button type="submit" class="btn btn-secondary" id="password-save-btn">
+              Update Password
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/pages/profile.js') }}"></script>
+{% endblock %}

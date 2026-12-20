@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Create Account · Somnia{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="auth-shell">
+    <div class="glass-card card-pad">
+      <div class="auth-header">
+        <div class="auth-moon" aria-hidden="true">✧</div>
+        <h1 class="page-title">Create your sanctuary</h1>
+        <p class="page-subtitle">Start chronicling your dreams and unlocking personalized AI insights.</p>
+      </div>
+
+      <div id="register-alert" class="alert" role="alert" hidden></div>
+
+      <form id="register-form" class="form-stack" data-next-url="{{ next_url }}" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="register-username">Username</label>
+          <input
+            id="register-username"
+            name="username"
+            type="text"
+            class="form-control"
+            placeholder="e.g. luna_dreamer"
+            autocomplete="username"
+            minlength="3"
+            maxlength="30"
+            required
+          >
+          <p class="form-hint">3–30 characters: letters, numbers, _, . or -</p>
+          <span class="field-error" data-error-for="username"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="register-email">E-mail address</label>
+          <input
+            id="register-email"
+            name="email"
+            type="email"
+            class="form-control"
+            placeholder="you@example.com"
+            autocomplete="email"
+            maxlength="254"
+            required
+          >
+          <span class="field-error" data-error-for="email"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="register-password">Password</label>
+          <div class="input-with-action">
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              class="form-control"
+              placeholder="At least 8 characters"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="128"
+              required
+            >
+            <button type="button" class="input-action-btn" data-toggle-password="register-password" aria-label="Show password">
+              Show
+            </button>
+          </div>
+          <p class="form-hint">8–128 characters, cannot consist only of spaces.</p>
+          <span class="field-error" data-error-for="password"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="register-password-confirm">Confirm password</label>
+          <div class="input-with-action">
+            <input
+              id="register-password-confirm"
+              name="password_confirm"
+              type="password"
+              class="form-control"
+              placeholder="Re-enter your password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="128"
+              required
+            >
+            <button type="button" class="input-action-btn" data-toggle-password="register-password-confirm" aria-label="Show confirm password">
+              Show
+            </button>
+          </div>
+          <span class="field-error" data-error-for="password_confirm"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="register-submit">
+          Create Account
+        </button>
+      </form>
+
+      <p class="auth-footer-link">
+        Already have an account?
+        <a href="{{ url_for('pages.login_page') }}">Sign in</a>
+      </p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/pages/auth.js') }}"></script>
+{% endblock %}
