@@ -1,0 +1,32 @@
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <div class="footer-logo">
+        <span class="footer-moon" aria-hidden="true">☾</span>
+        <span>Somnia · AI-Powered Dream Interpreter</span>
+      </div>
+      <p class="footer-copy">
+        A quiet celestial sanctuary to chronicle your dreams, uncover recurring symbols, and reflect on your inner nocturnal landscape.
+      </p>
+    </div>
+
+    <div class="footer-links" aria-label="Footer navigation">
+      <a href="{{ url_for('pages.home_page') }}">Home</a>
+      {% if g.user %}
+        <a href="{{ url_for('pages.journal_page') }}">Dream Journal</a>
+        <a href="{{ url_for('pages.new_dream_page') }}">Record Dream</a>
+        <a href="{{ url_for('pages.analytics_page') }}">Analytics</a>
+        <a href="{{ url_for('pages.profile_page') }}">Profile</a>
+      {% else %}
+        <a href="{{ url_for('pages.login_page') }}">Sign In</a>
+        <a href="{{ url_for('pages.register_page') }}">Create Account</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="container footer-bottom">
+    <p class="footer-disclaimer">
+      AI dream interpretations are designed for creative self-reflection and journaling, not medical or psychological diagnosis.
+    </p>
+  </div>
+</footer>
