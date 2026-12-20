@@ -22,3 +22,9 @@ class Config:
     EMOTION_CATEGORIES = (
         "joy", "fear", "sadness", "anger", "surprise", "anxiety", "calm", "confusion",
     )
+
+    # Google Gemini client defaults (GEMINI_API_KEY is loaded from .env in create_app()).
+    GEMINI_MODEL = "gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_SECONDS = 30.0
+    GEMINI_MAX_RETRIES = 2
+    GEMINI_RETRY_BACKOFF_SECONDS = 0.5

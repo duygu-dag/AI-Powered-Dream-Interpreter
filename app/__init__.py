@@ -35,6 +35,7 @@ def create_app(test_config=None):
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY"),
         GEMINI_API_KEY=os.environ.get("GEMINI_API_KEY"),
+        GEMINI_MODEL=os.environ.get("GEMINI_MODEL") or Config.GEMINI_MODEL,
         DATABASE=os.path.join(app.instance_path, "dreams.sqlite3"),
     )
     if test_config:

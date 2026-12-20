@@ -1,7 +1,7 @@
 """Gemini interpretation, symbol and emotion analysis, statistics. Owner: Berra Ersoy.
 
-This blueprint is already registered in create_app(); add routes to `bp`
-(for example in a routes.py module imported at the bottom of this file).
+This blueprint is already registered in create_app(); routes live in routes.py
+and are registered on `bp` when imported below.
 
 Ready-made helpers (see README, "Team integration"):
 - app.models: get_dream, add_interpretation, list_interpretations,
@@ -13,3 +13,5 @@ Ready-made helpers (see README, "Team integration"):
 from flask import Blueprint
 
 bp = Blueprint("ai", __name__)
+
+from . import routes  # noqa: E402,F401  (registers the routes on bp)
