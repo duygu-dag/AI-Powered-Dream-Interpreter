@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Dream Details · Somnia{% endblock %}
+
+{% block content %}
+<div class="container" id="dream-detail-root" data-dream-id="{{ dream_id }}">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">☾ Dream Entry</div>
+      <h1 class="page-title" id="detail-title">Loading dream...</h1>
+      <p class="page-subtitle" id="detail-subtitle"></p>
+    </div>
+    <div class="page-header-actions">
+      <a href="{{ url_for('pages.journal_page') }}" class="btn btn-ghost">← Journal</a>
+      <button type="button" class="icon-btn" id="detail-favorite-btn" aria-label="Toggle favorite" title="Toggle favorite" hidden>
+        <span aria-hidden="true">☆</span>
+      </button>
+      <a href="{{ url_for('pages.edit_dream_page', dream_id=dream_id) }}" class="btn btn-secondary" id="detail-edit-link" hidden>Edit Dream</a>
+      <a href="{{ url_for('pages.interpretation_page', dream_id=dream_id) }}" class="btn btn-primary" id="detail-interpret-link" hidden>✦ AI Interpretation</a>
+      <button type="button" class="btn btn-danger" id="detail-delete-btn" hidden>Delete</button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div id="detail-loading" class="glass-card loading-panel">
+    <div class="celestial-spinner" aria-hidden="true"></div>
+    <p>Retrieving your dream from the archive...</p>
+  </div>
+
+  <!-- Error -->
+  <div id="detail-error" class="glass-card empty-state" hidden>
+    <div class="empty-icon" aria-hidden="true">✧</div>
+    <h2 id="detail-error-title">Dream not found</h2>
+    <p id="detail-error-message">This dream may have been deleted or does not belong to your account.</p>
+    <a href="{{ url_for('pages.journal_page') }}" class="btn btn-primary">Return to Dream Journal</a>
+  </div>
+
+  <!-- Outdated Warning Banner -->
+  <div id="detail-outdated-banner" class="alert alert-warning" style="margin-bottom: 22px;" hidden>
+    <div>
+      <strong>Interpretation is outdated.</strong> You edited this dream's narrative after its last AI analysis.
+      <a href="{{ url_for('pages.interpretation_page', dream_id=dream_id) }}" style="text-decoration: underline; margin-left: 6px;">Refresh AI interpretation →</a>
+    </div>
+  </div>
+
+  <!-- Main Detail Content -->
+  <div id="detail-content-wrap" class="detail-layout" hidden>
+    <!-- Left: Dream Narrative & Latest Interpretation -->
+    <div class="form-stack">
+      <article class="glass-card card-pad">
+        <div class="dream-card-badges" id="detail-badges"></div>
+
+        <div class="detail-body-text" id="detail-body"></div>
+
+        <div class="detail-note-box" id="detail-note-box" hidden>
+          <div class="detail-note-label">Personal Note</div>
+          <p class="detail-note-text" id="detail-note-text"></p>
+        </div>
+
+        <div class="detail-timestamps" id="detail-timestamps"></div>
+      </article>
+
+      <!-- Latest Interpretation Preview Card -->
+      <section class="glass-card card-pad" aria-labelledby="latest-interp-heading">
+        <div class="page-header" style="margin-bottom: 14px;">
+          <div>
+            <h2 id="latest-interp-heading" class="section-title">Latest AI Interpretation</h2>
+            <p class="section-desc" id="detail-interp-meta">Uncover meaning, symbols, and emotions with Gemini.</p>
+          </div>
+          <a href="{{ url_for('pages.interpretation_page', dream_id=dream_id) }}" class="btn btn-secondary btn-sm">
+            Open Interpretation Studio →
+          </a>
+        </div>
+
+        <div id="detail-interp-empty" class="empty-state" style="padding: 28px 16px;" hidden>
+          <div class="empty-icon" aria-hidden="true">✦</div>
+          <h3>No interpretation yet</h3>
+          <p>Run an AI interpretation in Psychological, Symbolic, Spiritual, or Cultural style.</p>
+          <div class="page-header-actions">
+            <select id="detail-quick-style" class="form-control" style="width: auto; min-width: 170px;" aria-label="Interpretation style">
+              {% for opt in style_options %}
+                <option value="{{ opt.code }}">{{ opt.label }}</option>
+              {% endfor %}
+            </select>
+            <button type="button" class="btn btn-primary" id="detail-quick-interpret-btn">
+              ✦ Interpret Now
+            </button>
+          </div>
+        </div>
+
+        <div id="detail-interp-preview" hidden>
+          <div class="dream-card-badges" id="detail-interp-badges" style="margin-bottom: 12px;"></div>
+          <div class="interpretation-prose" id="detail-interp-text"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Sidebar: Symbols & Emotions -->
+    <aside class="detail-sidebar">
+      <section class="glass-card card-pad-sm" aria-labelledby="detail-symbols-heading">
+        <h2 id="detail-symbols-heading" class="section-title">Extracted Symbols</h2>
+        <p class="section-desc">Key motifs detected in your dream narrative.</p>
+        <div id="detail-symbols-list" class="symbols-grid"></div>
+        <p id="detail-symbols-empty" class="form-hint" style="margin-top: 12px;" hidden>
+          No symbols extracted yet. Trigger an AI interpretation to discover recurring symbols.
+        </p>
+      </section>
+
+      <section class="glass-card card-pad-sm" aria-labelledby="detail-emotions-heading">
+        <h2 id="detail-emotions-heading" class="section-title">AI Emotion Analysis</h2>
+        <p class="section-desc">Emotional resonance scored from 0% to 100%.</p>
+        <div id="detail-emotions-list" class="emotion-list"></div>
+        <p id="detail-emotions-empty" class="form-hint" style="margin-top: 12px;" hidden>
+          No emotion analysis yet. Trigger an AI interpretation to score dream emotions.
+        </p>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/pages/dream_detail.js') }}"></script>
+{% endblock %}

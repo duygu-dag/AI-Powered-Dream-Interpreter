@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}Dream Analytics · Somnia{% endblock %}
+
+{% block content %}
+<div class="container" id="analytics-root">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">◈ Patterns &amp; Insights</div>
+      <h1 class="page-title">Dream Analytics Dashboard</h1>
+      <p class="page-subtitle">Discover your recurring symbols, dominant emotions, dream frequency trends, and how waking moods relate to your nocturnal themes.</p>
+    </div>
+    <div class="page-header-actions">
+      <a href="{{ url_for('pages.journal_page') }}" class="btn btn-ghost">← Dream Journal</a>
+      <a href="{{ url_for('pages.new_dream_page') }}" class="btn btn-primary">+ Record Dream</a>
+    </div>
+  </div>
+
+  <!-- Filter Controls -->
+  <section class="glass-card card-pad-sm filter-bar" aria-label="Analytics filters">
+    <form id="analytics-filter-form" novalidate>
+      <div class="analytics-filter-grid">
+        <div class="form-group">
+          <label class="form-label" for="analytics-date-from">From date</label>
+          <input id="analytics-date-from" name="date_from" type="date" class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="analytics-date-to">To date</label>
+          <input id="analytics-date-to" name="date_to" type="date" class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="analytics-granularity">Timeline view</label>
+          <select id="analytics-granularity" name="granularity" class="form-control">
+            <option value="month">Monthly</option>
+            <option value="day">Daily</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="analytics-top-n">Top symbols</label>
+          <select id="analytics-top-n" name="top_n" class="form-control">
+            <option value="5">Top 5</option>
+            <option value="10" selected>Top 10</option>
+            <option value="15">Top 15</option>
+            <option value="20">Top 20</option>
+          </select>
+        </div>
+
+        <div class="page-header-actions">
+          <button type="submit" class="btn btn-primary btn-sm">Update</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="analytics-reset-btn">Reset</button>
+        </div>
+      </div>
+
+      <div class="filter-actions-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="analytics-include-outdated" name="include_outdated">
+          <span>Include outdated AI interpretations (from dreams edited after analysis)</span>
+        </label>
+        <span id="analytics-active-range" class="results-meta">All-time overview</span>
+      </div>
+
+      <div id="analytics-filter-alert" class="alert alert-error" role="alert" style="margin-top: 14px;" hidden></div>
+    </form>
+  </section>
+
+  <!-- Loading -->
+  <div id="analytics-loading" class="glass-card loading-panel">
+    <div class="celestial-spinner" aria-hidden="true"></div>
+    <p>Calculating your nocturnal patterns...</p>
+  </div>
+
+  <!-- Error -->
+  <div id="analytics-error" class="glass-card card-pad" hidden>
+    <div class="alert alert-error" role="alert" id="analytics-error-message"></div>
+    <div style="margin-top: 14px;">
+      <button type="button" class="btn btn-secondary" id="analytics-retry-btn">Try Again</button>
+    </div>
+  </div>
+
+  <!-- Empty State -->
+  <section id="analytics-empty" class="glass-card empty-state" hidden>
+    <div class="empty-icon" aria-hidden="true">◈</div>
+    <h2>No dream data in this range yet</h2>
+    <p>Record dreams and run AI interpretations to unlock your personal timeline, symbol map, and emotional insights.</p>
+    <div class="page-header-actions">
+      <a href="{{ url_for('pages.new_dream_page') }}" class="btn btn-primary">Record a Dream</a>
+      <button type="button" class="btn btn-ghost" id="analytics-empty-reset" hidden>Reset Date Filters</button>
+    </div>
+  </section>
+
+  <!-- Dashboard Content -->
+  <div id="analytics-dashboard" hidden>
+    <!-- KPI Summary Row -->
+    <section class="kpi-grid" aria-label="Summary statistics">
+      <article class="glass-card kpi-card">
+        <span class="kpi-label">Total Dreams</span>
+        <span class="kpi-value kpi-accent" id="kpi-total-dreams">0</span>
+      </article>
+      <article class="glass-card kpi-card">
+        <span class="kpi-label">Interpreted</span>
+        <span class="kpi-value" id="kpi-interpreted-dreams">0</span>
+      </article>
+      <article class="glass-card kpi-card">
+        <span class="kpi-label">Awaiting AI</span>
+        <span class="kpi-value" id="kpi-uninterpreted-dreams">0</span>
+      </article>
+      <article class="glass-card kpi-card">
+        <span class="kpi-label">Total Analyses</span>
+        <span class="kpi-value" id="kpi-total-interpretations">0</span>
+      </article>
+      <article class="glass-card kpi-card">
+        <span class="kpi-label">Favorites</span>
+        <span class="kpi-value" id="kpi-favorite-dreams">0</span>
+      </article>
+      <article class="glass-card kpi-card">
+        <span class="kpi-label">Outdated</span>
+        <span class="kpi-value" id="kpi-outdated-dreams">0</span>
+      </article>
+    </section>
+
+    <!-- Row 1: Timeline & Emotion Intensity Charts -->
+    <div class="charts-grid-2">
+      <section class="glass-card chart-card" aria-labelledby="chart-timeline-title">
+        <div>
+          <h2 id="chart-timeline-title" class="section-title">Dream Activity Timeline</h2>
+          <p class="section-desc">Dreams logged, interpreted, starred, and nightmares over time.</p>
+        </div>
+        <div class="chart-canvas-wrap" id="timeline-chart-wrap">
+          <canvas id="timeline-chart" aria-label="Dream activity timeline chart"></canvas>
+        </div>
+        <p id="timeline-empty" class="form-hint" hidden>No timeline periods available yet.</p>
+      </section>
+
+      <section class="glass-card chart-card" aria-labelledby="chart-emotions-title">
+        <div>
+          <h2 id="chart-emotions-title" class="section-title">AI Emotion Intensity &amp; Frequency</h2>
+          <p class="section-desc">Average intensity score (%) and occurrences across interpreted dreams.</p>
+        </div>
+        <div class="chart-canvas-wrap" id="emotions-chart-wrap">
+          <canvas id="emotions-chart" aria-label="Emotion distribution chart"></canvas>
+        </div>
+        <p id="emotions-empty" class="form-hint" hidden>Run AI interpretations on your dreams to visualize emotional patterns.</p>
+      </section>
+    </div>
+
+    <!-- Row 2: Dream Types & Interpretation Styles -->
+    <div class="charts-grid-2">
+      <section class="glass-card chart-card" aria-labelledby="chart-types-title">
+        <div>
+          <h2 id="chart-types-title" class="section-title">Dream Types Distribution</h2>
+          <p class="section-desc">Breakdown of normal, lucid, nightmare, recurring, and unspecified dreams.</p>
+        </div>
+        <div class="chart-canvas-wrap" id="types-chart-wrap">
+          <canvas id="types-chart" aria-label="Dream types distribution chart"></canvas>
+        </div>
+        <p id="types-empty" class="form-hint" hidden>No dream type data available yet.</p>
+      </section>
+
+      <section class="glass-card chart-card" aria-labelledby="chart-styles-title">
+        <div>
+          <h2 id="chart-styles-title" class="section-title">Interpretation Styles Used</h2>
+          <p class="section-desc">Which AI lenses you explore most frequently.</p>
+        </div>
+        <div class="chart-canvas-wrap" id="styles-chart-wrap">
+          <canvas id="styles-chart" aria-label="Interpretation styles chart"></canvas>
+        </div>
+        <p id="styles-empty" class="form-hint" hidden>Interpret dreams in different styles to see your preferences here.</p>
+      </section>
+    </div>
+
+    <!-- Row 3: Top Recurring Symbols & Wake Mood Comparison -->
+    <div class="charts-grid-2">
+      <section class="glass-card card-pad" aria-labelledby="symbols-panel-title">
+        <h2 id="symbols-panel-title" class="section-title">Top Recurring Symbols</h2>
+        <p class="section-desc" style="margin-bottom: 18px;">Most frequent symbols extracted by AI and the share of dreams they appear in.</p>
+        <div id="top-symbols-list" class="ranked-symbols-list"></div>
+        <p id="top-symbols-empty" class="form-hint" hidden>No recurring symbols found yet. Interpret a few dreams to populate this list.</p>
+      </section>
+
+      <section class="glass-card card-pad" aria-labelledby="mood-panel-title">
+        <h2 id="mood-panel-title" class="section-title">Wake Mood vs. Dream Themes</h2>
+        <p class="section-desc" style="margin-bottom: 18px;">How your self-reported waking moods align with dream types and AI-detected emotions.</p>
+        <div id="wake-mood-grid" class="mood-comparison-grid"></div>
+        <p id="wake-mood-empty" class="form-hint" hidden>Select a wake mood when logging dreams to compare waking feelings with dream themes.</p>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+<script type="module" src="{{ url_for('static', filename='js/pages/analytics.js') }}"></script>
+{% endblock %}

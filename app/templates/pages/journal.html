@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Favorite Dreams' if favorites_only else 'Dream Journal' }} · Somnia{% endblock %}
+
+{% block content %}
+<div class="container" id="journal-page-root" data-initial-favorites="{{ 'true' if favorites_only else 'false' }}">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">☾ Nocturnal Archive</div>
+      <h1 class="page-title" id="journal-heading">{{ 'Favorite Dreams' if favorites_only else 'Your Dream Journal' }}</h1>
+      <p class="page-subtitle">Search across your recorded dreams, filter by mood or dream type, star memorable entries, and revisit AI interpretations.</p>
+    </div>
+    <div class="page-header-actions">
+      <a href="{{ url_for('pages.analytics_page') }}" class="btn btn-ghost">Analytics</a>
+      <a href="{{ url_for('pages.new_dream_page') }}" class="btn btn-primary">+ Record Dream</a>
+    </div>
+  </div>
+
+  <!-- All Dreams / Favorites View Toggle -->
+  <div class="journal-tabs" role="tablist" aria-label="Dream journal view">
+    <button
+      type="button"
+      role="tab"
+      id="tab-all-dreams"
+      class="tab-btn {{ '' if favorites_only else 'is-active' }}"
+      aria-selected="{{ 'false' if favorites_only else 'true' }}"
+      data-favorites-tab="false"
+    >
+      All Dreams
+    </button>
+    <button
+      type="button"
+      role="tab"
+      id="tab-favorite-dreams"
+      class="tab-btn {{ 'is-active' if favorites_only else '' }}"
+      aria-selected="{{ 'true' if favorites_only else 'false' }}"
+      data-favorites-tab="true"
+    >
+      ★ Favorites
+    </button>
+  </div>
+
+  <!-- Search & Filter Toolbar -->
+  <section class="glass-card card-pad-sm filter-bar" aria-label="Search and filter dreams">
+    <form id="journal-filter-form" novalidate>
+      <div class="filter-grid">
+        <div class="form-group">
+          <label class="form-label" for="filter-search">Search title or dream text</label>
+          <input
+            id="filter-search"
+            name="search"
+            type="search"
+            class="form-control"
+            placeholder="e.g. ocean, flying, lantern..."
+            maxlength="100"
+          >
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="filter-dream-type">Dream type</label>
+          <select id="filter-dream-type" name="dream_type" class="form-control">
+            <option value="">All types</option>
+            {% for opt in dream_type_options %}
+              <option value="{{ opt.code }}">{{ opt.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="filter-wake-mood">Wake mood</label>
+          <select id="filter-wake-mood" name="wake_mood" class="form-control">
+            <option value="">All moods</option>
+            {% for opt in wake_mood_options %}
+              <option value="{{ opt.code }}">{{ opt.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="filter-date-from">From date</label>
+          <input id="filter-date-from" name="date_from" type="date" class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="filter-date-to">To date</label>
+          <input id="filter-date-to" name="date_to" type="date" class="form-control">
+        </div>
+      </div>
+
+      <div id="journal-filter-alert" class="alert alert-error" role="alert" style="margin-top: 14px;" hidden></div>
+
+      <div class="filter-actions-row">
+        <div id="journal-results-meta" class="results-meta" aria-live="polite">Loading dreams...</div>
+        <div class="page-header-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="filter-reset-btn">Clear Filters</button>
+          <button type="submit" class="btn btn-secondary btn-sm">Apply Filters</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- Loading State -->
+  <div id="journal-loading" class="dream-grid" aria-busy="true">
+    <div class="glass-card dream-card"><div class="skeleton" style="height: 22px; width: 40%;"></div><div class="skeleton" style="height: 64px; width: 100%;"></div><div class="skeleton" style="height: 28px; width: 65%;"></div></div>
+    <div class="glass-card dream-card"><div class="skeleton" style="height: 22px; width: 45%;"></div><div class="skeleton" style="height: 64px; width: 100%;"></div><div class="skeleton" style="height: 28px; width: 60%;"></div></div>
+    <div class="glass-card dream-card"><div class="skeleton" style="height: 22px; width: 35%;"></div><div class="skeleton" style="height: 64px; width: 100%;"></div><div class="skeleton" style="height: 28px; width: 70%;"></div></div>
+    <div class="glass-card dream-card"><div class="skeleton" style="height: 22px; width: 50%;"></div><div class="skeleton" style="height: 64px; width: 100%;"></div><div class="skeleton" style="height: 28px; width: 55%;"></div></div>
+  </div>
+
+  <!-- Error State -->
+  <div id="journal-error" class="glass-card card-pad" hidden>
+    <div class="alert alert-error" role="alert" id="journal-error-message"></div>
+    <div style="margin-top: 16px;">
+      <button type="button" class="btn btn-secondary" id="journal-retry-btn">Try Again</button>
+    </div>
+  </div>
+
+  <!-- Empty State -->
+  <section id="journal-empty" class="glass-card empty-state" hidden>
+    <div class="empty-icon" aria-hidden="true">☾</div>
+    <h2 id="journal-empty-title">No dreams recorded yet</h2>
+    <p id="journal-empty-text">Capture your first dream while its imagery is still vivid to unlock AI interpretations and personal analytics.</p>
+    <div class="page-header-actions">
+      <a href="{{ url_for('pages.new_dream_page') }}" class="btn btn-primary" id="journal-empty-cta">Record Your First Dream</a>
+      <button type="button" class="btn btn-ghost" id="journal-empty-reset" hidden>Reset Filters</button>
+    </div>
+  </section>
+
+  <!-- Dreams Grid -->
+  <section id="journal-grid" class="dream-grid" aria-label="Dream entries" hidden></section>
+
+  <!-- Pagination -->
+  <nav id="journal-pagination" class="pagination-bar" aria-label="Journal pagination" hidden>
+    <button type="button" class="btn btn-ghost btn-sm" id="page-prev-btn">← Previous</button>
+    <span id="page-indicator" class="results-meta">Page 1 of 1</span>
+    <button type="button" class="btn btn-ghost btn-sm" id="page-next-btn">Next →</button>
+  </nav>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/pages/journal.js') }}"></script>
+{% endblock %}

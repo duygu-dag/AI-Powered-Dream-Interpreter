@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In · Somnia{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="auth-shell">
+    <div class="glass-card card-pad">
+      <div class="auth-header">
+        <div class="auth-moon" aria-hidden="true">☾</div>
+        <h1 class="page-title">Welcome back</h1>
+        <p class="page-subtitle">Sign in to continue exploring your dream journal and insights.</p>
+      </div>
+
+      <div id="login-alert" class="alert" role="alert" hidden></div>
+
+      <form id="login-form" class="form-stack" data-next-url="{{ next_url }}" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="login-identifier">Username or e-mail</label>
+          <input
+            id="login-identifier"
+            name="login"
+            type="text"
+            class="form-control"
+            placeholder="luna_dreamer or you@example.com"
+            autocomplete="username"
+            required
+          >
+          <span class="field-error" data-error-for="login"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="login-password">Password</label>
+          <div class="input-with-action">
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              class="form-control"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              required
+            >
+            <button type="button" class="input-action-btn" data-toggle-password="login-password" aria-label="Show password">
+              Show
+            </button>
+          </div>
+          <span class="field-error" data-error-for="password"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="login-submit">
+          Sign In
+        </button>
+      </form>
+
+      <p class="auth-footer-link">
+        New to Somnia?
+        <a href="{{ url_for('pages.register_page') }}">Create an account</a>
+      </p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/pages/auth.js') }}"></script>
+{% endblock %}

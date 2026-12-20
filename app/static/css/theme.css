@@ -1,0 +1,82 @@
+/* ==========================================================================
+   Somnia — Celestial Dream Theme Tokens
+   Dark navy, midnight blue, deep purple, lavender & moonlight accents
+   ========================================================================== */
+
+:root {
+  /* Core Backgrounds */
+  --bg-void: #060918;
+  --bg-navy: #0b1128;
+  --bg-midnight: #111938;
+  --bg-indigo: #1a214a;
+  --bg-surface: rgba(17, 24, 54, 0.72);
+  --bg-surface-strong: rgba(20, 28, 64, 0.88);
+  --bg-surface-hover: rgba(29, 39, 84, 0.82);
+  --bg-input: rgba(8, 13, 33, 0.76);
+
+  /* Brand & Celestial Accents */
+  --accent-lavender: #c4b5fd;
+  --accent-violet: #a78bfa;
+  --accent-purple: #7c3aed;
+  --accent-deep-purple: #4c1d95;
+  --accent-moonlight: #e2e8f0;
+  --accent-starlight: #fde68a;
+  --accent-aurora: #67e8f9;
+  --accent-rose: #fda4af;
+
+  /* Text Hierarchy (WCAG AA+ on dark navy) */
+  --text-primary: #f1f3ff;
+  --text-secondary: #cbd4f0;
+  --text-muted: #a6b2d8;
+  --text-on-accent: #090d20;
+
+  /* Semantic Status Colors */
+  --success-text: #86efac;
+  --success-bg: rgba(34, 197, 94, 0.14);
+  --success-border: rgba(134, 239, 172, 0.35);
+
+  --warning-text: #fde68a;
+  --warning-bg: rgba(245, 158, 11, 0.14);
+  --warning-border: rgba(253, 230, 138, 0.36);
+
+  --danger-text: #fca5a5;
+  --danger-bg: rgba(239, 68, 68, 0.15);
+  --danger-border: rgba(252, 165, 165, 0.38);
+
+  --info-text: #a5f3fc;
+  --info-bg: rgba(56, 189, 248, 0.14);
+  --info-border: rgba(165, 243, 252, 0.35);
+
+  /* Borders & Glows */
+  --border-subtle: rgba(196, 181, 253, 0.14);
+  --border-medium: rgba(196, 181, 253, 0.28);
+  --border-glow: rgba(167, 139, 250, 0.55);
+
+  --shadow-card: 0 18px 45px rgba(3, 6, 20, 0.52);
+  --shadow-glow: 0 0 28px rgba(139, 92, 246, 0.25);
+  --shadow-btn: 0 8px 24px rgba(124, 58, 237, 0.36);
+
+  /* Gradients */
+  --grad-primary: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 52%, #4f46e5 100%);
+  --grad-primary-hover: linear-gradient(135deg, #a78bfa 0%, #7c3aed 52%, #6366f1 100%);
+  --grad-moonlight: linear-gradient(135deg, #f8fafc 0%, #ddd6fe 55%, #a78bfa 100%);
+  --grad-glass: linear-gradient(160deg, rgba(196, 181, 253, 0.09) 0%, rgba(17, 24, 54, 0.65) 100%);
+
+  /* Typography */
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Radii & Spacing */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --container-max: 1180px;
+  --nav-height: 74px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 180ms var(--ease-out);
+  --transition-med: 280ms var(--ease-out);
+}
