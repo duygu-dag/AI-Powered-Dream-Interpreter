@@ -5,13 +5,13 @@ SENG 461 · Web Programming with Python and Git · Term project
 Users write down their dreams, get interpretations from Google Gemini, keep a
 personal dream journal and discover recurring symbols and emotions.
 
-**Status:** the backend foundation is ready: Flask application, SQLite database
-with in-place upgrades, dream journal API (edit, favorites, personal notes,
-dream type, wake mood) and tests. Authentication (register, login, logout,
-profile, password change) and journal search and filters are ready too (see
-[Auth API](#auth-api) and [Journal search and filters](#journal-search-and-filters)).
-Gemini analysis and the user interface are built by the team in their own
-packages (see [Team integration guide](#team-integration-guide)).
+**Status:** the backend foundation (Flask application, SQLite database with
+in-place upgrades, dream journal API), authentication & journal search/filters,
+AI interpretation & analytics endpoints, and the **Somnia** celestial frontend
+& UX/UI layer (Jinja2 pages, responsive dark-navy/lavender design, modular ES
+JavaScript client, and Chart.js analytics dashboard) are implemented and tested
+(see [Auth API](#auth-api), [Dream API](#dream-api), and
+[Frontend & UX/UI (Somnia)](#simge-durak-frontend-apppages-apptemplates-appstatic)).
 
 ## Team
 
@@ -24,9 +24,11 @@ packages (see [Team integration guide](#team-integration-guide)).
 
 ## Tech stack
 
-Python 3.10+ (developed with 3.13) · Flask 3.1 · SQLite through Python's
-built-in `sqlite3` module · python-dotenv · unittest · Google Gemini API
-(AI module) · HTML, CSS and JavaScript (frontend).
+Python 3.10+ (developed with 3.13) · Flask 3.1 & Jinja2 · SQLite through
+Python's built-in `sqlite3` module · python-dotenv · unittest · Google Gemini
+API (AI module) · Semantic HTML5, modular CSS3 (custom properties, glassmorphism,
+responsive Grid/Flexbox), vanilla ES6 JavaScript modules (`fetch()`), and
+Chart.js via CDN for analytics visualizations (frontend).
 
 ## Project structure
 
@@ -44,7 +46,17 @@ app/
 ├── auth/              register, login, logout, profile      (Aslı)
 │   └── routes.py      /api/auth endpoints
 ├── ai/                Gemini, interpretations, statistics   (Berra)
-└── pages/             HTML pages                            (Simge)
+├── pages/             HTML page routes & login redirects    (Simge)
+│   ├── __init__.py    `pages` blueprint registration
+│   └── routes.py      Home, auth, profile, journal, AI & analytics pages
+├── templates/         Jinja2 base layout, partials & pages  (Simge)
+│   ├── base.html      Shared celestial layout, modal & scripts
+│   ├── partials/      navbar.html, footer.html, notifications.html
+│   └── pages/         home, login, register, profile, journal, dream_form,
+│                      dream_detail, interpretation, analytics
+└── static/            Celestial CSS theme & modular JS      (Simge)
+    ├── css/           theme.css, main.css, pages.css
+    └── js/            api.js, ui.js, app.js and pages/*.js
 tests/
 ├── base.py            shared test cases with a temporary database
 ├── test_app.py        application factory, health check, session helpers
@@ -54,6 +66,9 @@ tests/
 ├── test_auth.py       registration, login, logout, profile, password change
 ├── test_auth_security.py access control, sessions, cookies, no hash leaks
 ├── test_journal.py    journal search and filters (models and API)
+├── test_ai.py         Gemini client, prompts, interpretation caching & routes
+├── test_analytics.py  per-user dream analytics endpoints & filters
+├── test_pages.py      HTML page routes, auth redirects & static assets
 └── schema_v1.sql      frozen copy of schema version 1, to test upgrades
 .env.example           template for the secret settings (copy to .env)
 .flaskenv              public settings for the `flask` command (app, port)
@@ -125,12 +140,14 @@ PowerShell run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
 
 ### Check that it works
 
-Open <http://127.0.0.1:5001/api/health>. It should show
-`{"schema_version": 2, "status": "ok"}`.
+Open <http://127.0.0.1:5001> to view the **Somnia** web interface, and
+<http://127.0.0.1:5001/api/health> to verify the database health endpoint
+(`{"schema_version": 2, "status": "ok"}`).
 
 The `flask` command reads `.flaskenv` (application and port) and `.env`
-(secrets) by itself. `python -m app` starts the same server. Port 5001 is used
-because macOS reserves port 5000 for AirPlay.
+(secrets) by itself. You can also start the server with `python3 -m flask run`
+or `python -m app` (helpful if `.venv/bin/flask` is blocked by macOS execution
+permissions). Port 5001 is used because macOS reserves port 5000 for AirPlay.
 
 ## Configuration
 
@@ -435,11 +452,13 @@ and `field` (only for invalid input) names the input to highlight.
 python -m unittest discover -v
 ```
 
-On Windows without activation: `.\.venv\Scripts\python -m unittest discover -v`.
-The tests create temporary databases with invented users; they never touch
-`instance/dreams.sqlite3`. Add tests for your module as
-`tests/test_<module>.py` and reuse `DatabaseTestCase` or `ApiTestCase` from
-`tests/base.py`.
+On macOS/Linux without activating `.venv`, run `python3 -m unittest discover -v`
+(or `.venv/bin/python -m unittest discover -v`). On Windows without activation:
+`.\.venv\Scripts\python -m unittest discover -v`.
+The tests create temporary databases with invented users and mock AI calls —
+they never touch `instance/dreams.sqlite3` and never make live Gemini API
+requests. Add tests for your module as `tests/test_<module>.py` and reuse
+`DatabaseTestCase` or `ApiTestCase` from `tests/base.py`.
 
 ## Team integration guide
 
@@ -554,6 +573,53 @@ In tests, replace the Gemini call with a fake (`unittest.mock`) so the tests
 never use the real API or the API key.
 
 ### Simge Durak: frontend (`app/pages/`, `app/templates/`, `app/static/`)
+
+**Implemented (Somnia Frontend & UX/UI):** complete responsive web interface
+built on top of the existing JSON APIs without modifying backend business logic.
+
+#### Page routes (`app/pages/routes.py`)
+
+| Method | Path | Page | Auth required |
+| --- | --- | --- | --- |
+| GET | `/` | Celestial landing page with sample reflection & lens overview | no |
+| GET | `/register` | Account registration (redirects to `/dreams` if signed in) | no |
+| GET | `/login` | Sign-in with safe relative `?next=` redirect | no |
+| GET | `/profile` | Profile summary, dream/favorite counts, account edit & password change | yes (redirects to `/login`) |
+| GET | `/dreams` | Dream journal with search, filters, All/Favorites tabs & pagination | yes |
+| GET | `/dreams/favorites` | Favorite dreams view | yes |
+| GET | `/dreams/new` | New dream submission form with optional "Save & Interpret with AI" | yes |
+| GET | `/dreams/<id>` | Dream detail view, favorite toggle, delete modal, quick interpret & insights | yes |
+| GET | `/dreams/<id>/edit` | Dream edit form sending diff-only `PATCH` requests & outdated warning | yes |
+| GET | `/dreams/<id>/interpretation` | AI interpretation studio: lens cards, force regeneration, symbols, emotions & history | yes |
+| GET | `/analytics` | Personal analytics dashboard: KPI cards, Chart.js charts, top symbols & wake mood comparison | yes |
+
+#### Visual design, UX & frontend architecture
+
+- **Celestial theme (`app/static/css/theme.css`, `main.css`, `pages.css`):**
+  dark navy and midnight-blue canvas with soft nebula glows, subtle animated
+  starfield (respecting `prefers-reduced-motion`), translucent glassmorphic
+  cards, lavender/violet/moonlight accents, custom crescent-moon SVG emblem,
+  and accessible typography (`Cormorant Garamond` + `Plus Jakarta Sans`).
+- **Responsive & accessible:** tested layout breakpoints for mobile, tablet,
+  and desktop with sticky header + collapsible mobile drawer, skip-to-content
+  link, semantic landmarks, keyboard-accessible confirmation modal, visible
+  focus rings, and high-contrast labels/helper text.
+- **Modular same-origin JavaScript (`app/static/js/`):**
+  - `api.js`: centralized same-origin `fetch()` client for `/api/auth`,
+    `/api/dreams`, `/api/ai`, and `/api/analytics` (handles `204` responses
+    without calling `.json()`, maps field errors, and redirects to `/login` on
+    `401`).
+  - `ui.js`: XSS-safe DOM builders (`textContent` only, no untrusted
+    `innerHTML`), toast/flash notifications, form field error helpers, loading
+    states, accessible confirmation dialog, and local date/time formatters.
+  - `app.js` & `pages/*.js`: dedicated page controllers for auth, profile,
+    journal, dream form, dream detail, interpretation studio, and analytics
+    (Chart.js via CDN with built-in bar fallback if offline).
+- **Tests:** `tests/test_pages.py` verifies public pages, guest login
+  redirects, open-redirect protection on `?next=`, authenticated page
+  rendering, and static asset serving.
+
+#### API integration conventions
 
 Add page routes to the `pages` blueprint and render templates from
 `app/templates/`; static files go in `app/static/`. Call the API with
