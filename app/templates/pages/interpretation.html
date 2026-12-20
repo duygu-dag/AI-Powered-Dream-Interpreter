@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Dream Interpretation · Somnia{% endblock %}
+
+{% block content %}
+<div class="container" id="interpretation-root" data-dream-id="{{ dream_id }}">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">✦ AI Dream Interpretation Studio</div>
+      <h1 class="page-title" id="interp-page-title">Dream Interpretation</h1>
+      <p class="page-subtitle" id="interp-page-subtitle">Choose an interpretive lens to explore the deeper symbols and emotional layers of your dream.</p>
+    </div>
+    <div class="page-header-actions">
+      <a href="{{ url_for('pages.dream_detail_page', dream_id=dream_id) }}" class="btn btn-ghost">← Dream Details</a>
+      <a href="{{ url_for('pages.journal_page') }}" class="btn btn-secondary">All Dreams</a>
+    </div>
+  </div>
+
+  <!-- Initial Loading -->
+  <div id="interp-loading" class="glass-card loading-panel">
+    <div class="celestial-spinner" aria-hidden="true"></div>
+    <p>Preparing interpretation studio...</p>
+  </div>
+
+  <!-- Page Error -->
+  <div id="interp-error" class="glass-card empty-state" hidden>
+    <div class="empty-icon" aria-hidden="true">☾</div>
+    <h2 id="interp-error-title">Unable to load dream</h2>
+    <p id="interp-error-message">This dream could not be found or is unavailable.</p>
+    <a href="{{ url_for('pages.journal_page') }}" class="btn btn-primary">Back to Journal</a>
+  </div>
+
+  <!-- Studio Content -->
+  <div id="interp-studio" class="interpretation-layout" hidden>
+    <!-- Main Left Column: Style Controls + Active Interpretation Result -->
+    <div class="form-stack">
+      <!-- Dream Summary Context -->
+      <section class="glass-card card-pad-sm" aria-label="Dream context">
+        <div class="dream-card-top">
+          <div>
+            <div class="dream-date-label" id="interp-dream-date"></div>
+            <h2 class="section-title" id="interp-dream-heading" style="margin-top: 2px;"></h2>
+          </div>
+          <div class="dream-card-badges" id="interp-dream-badges"></div>
+        </div>
+        <p class="dream-card-excerpt" id="interp-dream-excerpt" style="margin-top: 10px;"></p>
+      </section>
+
+      <!-- Outdated Warning -->
+      <div id="interp-outdated-alert" class="alert alert-warning" hidden>
+        <span>This dream's text was edited after its last analysis. Generate a fresh interpretation below to update symbols, emotions, and analytics.</span>
+      </div>
+
+      <!-- Interpretation Controls -->
+      <section class="glass-card card-pad" aria-labelledby="lens-heading">
+        <h2 id="lens-heading" class="section-title">Select Interpretation Lens</h2>
+        <p class="section-desc">Each style frames your dream through a distinct perspective. Cached up-to-date results load instantly unless you request a fresh regeneration.</p>
+
+        <div id="style-selector-grid" class="style-selector-grid" role="radiogroup" aria-label="Interpretation style"></div>
+
+        <div id="interp-action-alert" class="alert" role="alert" style="margin-bottom: 16px;" hidden></div>
+
+        <div class="form-actions-bar">
+          <label class="checkbox-row">
+            <input type="checkbox" id="interp-force-checkbox">
+            <span>Force fresh AI regeneration (ignore cached interpretation)</span>
+          </label>
+
+          <button type="button" class="btn btn-primary" id="run-interpret-btn">
+            ✦ Interpret Dream
+          </button>
+        </div>
+      </section>
+
+      <!-- AI Generating Loader -->
+      <section id="interp-generating-card" class="glass-card loading-panel" hidden aria-live="polite">
+        <div class="celestial-spinner" aria-hidden="true"></div>
+        <h3 style="margin: 0; font-family: var(--font-display); font-size: 1.55rem;">Consulting the celestial archive...</h3>
+        <p style="margin: 0; max-width: 420px; color: var(--text-secondary);">
+          Analyzing your narrative, extracting dream symbols, and scoring emotional undertones. This usually takes a few seconds.
+        </p>
+      </section>
+
+      <!-- Active Result Panel -->
+      <section id="interp-result-card" class="glass-card card-pad" hidden aria-live="polite">
+        <div class="page-header" style="margin-bottom: 14px;">
+          <div>
+            <h2 class="section-title" id="result-style-title">Interpretation Result</h2>
+            <p class="section-desc" id="result-meta-line"></p>
+          </div>
+          <div class="dream-card-badges" id="result-status-badges"></div>
+        </div>
+
+        <div id="result-structured-summary" class="interpretation-callout" style="margin-bottom: 16px;" hidden>
+          <div class="interpretation-callout-title">Central Theme</div>
+          <p id="result-summary-text" style="margin: 0;"></p>
+        </div>
+
+        <div class="interpretation-prose" id="result-prose-body"></div>
+
+        <div id="result-structured-reflection" class="interpretation-callout" style="margin-top: 20px;" hidden>
+          <div class="interpretation-callout-title">Gentle Reflection</div>
+          <p id="result-reflection-text" style="margin: 0;"></p>
+        </div>
+      </section>
+
+      <!-- Empty Result Prompt -->
+      <section id="interp-empty-card" class="glass-card empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true">✧</div>
+        <h2>Ready for interpretation</h2>
+        <p>Select one of the lenses above and click <strong>Interpret Dream</strong> to receive a structured reflection, extracted symbols, and emotion scores.</p>
+      </section>
+    </div>
+
+    <!-- Right Sidebar: Symbols, Emotions, History -->
+    <aside class="detail-sidebar">
+      <section class="glass-card card-pad-sm" aria-labelledby="interp-symbols-heading">
+        <div class="dream-card-top">
+          <div>
+            <h2 id="interp-symbols-heading" class="section-title">Dream Symbols</h2>
+            <p class="section-desc">Salient imagery &amp; contextual meanings.</p>
+          </div>
+          <span class="badge badge-warning" id="symbols-outdated-badge" hidden>Outdated</span>
+        </div>
+        <div id="interp-symbols-list" class="symbols-grid"></div>
+        <p id="interp-symbols-empty" class="form-hint" style="margin-top: 12px;" hidden>
+          Symbols will appear here once the dream is interpreted.
+        </p>
+      </section>
+
+      <section class="glass-card card-pad-sm" aria-labelledby="interp-emotions-heading">
+        <div class="dream-card-top">
+          <div>
+            <h2 id="interp-emotions-heading" class="section-title">Emotional Resonance</h2>
+            <p class="section-desc">AI-detected emotions &amp; intensity scores.</p>
+          </div>
+          <span class="badge badge-warning" id="emotions-outdated-badge" hidden>Outdated</span>
+        </div>
+        <div id="interp-emotions-list" class="emotion-list"></div>
+        <p id="interp-emotions-empty" class="form-hint" style="margin-top: 12px;" hidden>
+          Emotion intensities will appear here after analysis.
+        </p>
+      </section>
+
+      <section class="glass-card card-pad-sm" aria-labelledby="interp-history-heading">
+        <h2 id="interp-history-heading" class="section-title">Interpretation History</h2>
+        <p class="section-desc">Switch between saved interpretations for this dream.</p>
+        <div id="interp-history-list" class="history-list"></div>
+        <p id="interp-history-empty" class="form-hint" style="margin-top: 12px;" hidden>
+          No past interpretations saved yet.
+        </p>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/pages/interpretation.js') }}"></script>
+{% endblock %}
